@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  InformeEvaluacionesDetallado.jrxml
+  Informe DETALLADO de Evaluaciones Fisicas con todos los campos.
+  Parametros que envia InformeServlet: DESDE, HASTA (fechas), FILTRO (fragmento SQL seguro armado por el servlet con los
+  filtros elegidos), PERIODO, FILTROS_TXT (texto de filtros), GENERADO_POR (usuario logueado), LOGO, DIAS_VIGENCIA.
+  Si no hay registros se imprime igual el encabezado con un aviso (whenNoDataType).
+-->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="InformeEvaluacionesDetallado" pageWidth="842" pageHeight="595" orientation="Landscape"
+              columnWidth="782" leftMargin="30" rightMargin="30"
+              topMargin="30" bottomMargin="30" whenNoDataType="AllSectionsNoDetail" uuid="5741c7f8-1c58-403b-b40c-27ac6bf7c907">
+
+    <parameter name="DESDE" class="java.sql.Date"/>
+    <parameter name="HASTA" class="java.sql.Date"/>
+    <parameter name="FILTRO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+    <parameter name="PERIODO" class="java.lang.String"><defaultValueExpression><![CDATA["Todas las fechas"]]></defaultValueExpression></parameter>
+    <parameter name="FILTROS_TXT" class="java.lang.String"><defaultValueExpression><![CDATA["Sin filtros adicionales"]]></defaultValueExpression></parameter>
+    <parameter name="GENERADO_POR" class="java.lang.String"><defaultValueExpression><![CDATA["-"]]></defaultValueExpression></parameter>
+    <parameter name="LOGO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+    <parameter name="DIAS_VIGENCIA" class="java.lang.String"><defaultValueExpression><![CDATA["27"]]></defaultValueExpression></parameter>
+
+    <queryString>
+        <![CDATA[
+            SELECT e.id_evaluacion,
+                   al.nombre || ' ' || al.apellido AS nombre_alumno,
+                   e.fecha_evaluacion::date AS fecha_evaluacion,
+                   e.peso::numeric AS peso,
+                   e.altura::numeric AS altura,
+                   e.imc::numeric AS imc,
+                   e.porcentaje_grasa::numeric AS porcentaje_grasa,
+                   e.masa_muscular::numeric AS masa_muscular,
+                   e.evaluador,
+                   e.observaciones
+              FROM evaluaciones_fisicas e
+              LEFT JOIN alumnos al ON al.id_alumno = e.id_alumno
+             WHERE e.fecha_evaluacion::date BETWEEN $P{DESDE} AND $P{HASTA}
+               $P!{FILTRO}
+             ORDER BY e.fecha_evaluacion, e.id_evaluacion
+        ]]>
+    </queryString>
+
+    <field name="id_evaluacion" class="java.lang.Integer"/>
+    <field name="nombre_alumno" class="java.lang.String"/>
+    <field name="fecha_evaluacion" class="java.sql.Date"/>
+    <field name="peso" class="java.math.BigDecimal"/>
+    <field name="altura" class="java.math.BigDecimal"/>
+    <field name="imc" class="java.math.BigDecimal"/>
+    <field name="porcentaje_grasa" class="java.math.BigDecimal"/>
+    <field name="masa_muscular" class="java.math.BigDecimal"/>
+    <field name="evaluador" class="java.lang.String"/>
+    <field name="observaciones" class="java.lang.String"/>
+
+
+    <title>
+        <band height="94">
+            <image scaleImage="RetainShape" hAlign="Left" vAlign="Middle" onErrorType="Blank">
+                <reportElement x="0" y="0" width="56" height="56"/>
+                <imageExpression><![CDATA[$P{LOGO}]]></imageExpression>
+            </image>
+            <staticText>
+                <reportElement x="0" y="0" width="782" height="24"/>
+                <textElement textAlignment="Center"><font size="16" isBold="true"/></textElement>
+                <text><![CDATA[GymManagerPro]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="0" y="26" width="782" height="20"/>
+                <textElement textAlignment="Center"><font size="13" isBold="true"/></textElement>
+                <text><![CDATA[Informe Detallado de Evaluaciones Físicas]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="0" y="50" width="782" height="16"/>
+                <textElement textAlignment="Center"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA["Período: " + $P{PERIODO}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true">
+                <reportElement x="0" y="68" width="782" height="14"/>
+                <textElement textAlignment="Center"><font size="8" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Filtros: " + $P{FILTROS_TXT}]]></textFieldExpression>
+            </textField>
+            <line><reportElement x="0" y="88" width="782" height="1"/></line>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="30">
+            <staticText>
+                <reportElement x="0" y="0" width="35" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[ID]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="35" y="0" width="130" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[  Alumno]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="165" y="0" width="62" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[Fecha]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="227" y="0" width="45" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[Peso (kg)]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="272" y="0" width="45" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[Altura (m)]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="317" y="0" width="42" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[IMC]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="359" y="0" width="50" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[% Grasa]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="409" y="0" width="60" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[Masa muscular (kg)]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="469" y="0" width="95" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[Evaluador]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="564" y="0" width="218" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="8" isBold="true"/></textElement>
+                <text><![CDATA[Observaciones]]></text>
+            </staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="20">
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="0" y="0" width="35" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{id_evaluacion}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="35" y="0" width="130" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{nombre_alumno}]]></textFieldExpression>
+            </textField>
+            <textField pattern="dd/MM/yyyy" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="165" y="0" width="62" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{fecha_evaluacion}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0.#" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="227" y="0" width="45" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{peso}]]></textFieldExpression>
+            </textField>
+            <textField pattern="0.00" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="272" y="0" width="45" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{altura}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0.#" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="317" y="0" width="42" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{imc}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0.#" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="359" y="0" width="50" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{porcentaje_grasa}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0.#" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="409" y="0" width="60" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{masa_muscular}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="469" y="0" width="95" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{evaluador}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="564" y="0" width="218" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[$F{observaciones}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="20">
+            <textField>
+                <reportElement x="0" y="0" width="782" height="16"/>
+                <textElement textAlignment="Center"><font size="7" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Generado por: " + $P{GENERADO_POR} + "  |  " + new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date()) + "  |  GymManagerPro  |  Pág. " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="64">
+            <line><reportElement x="0" y="0" width="782" height="1"/></line>
+            <textField>
+                <reportElement x="0" y="30" width="782" height="16"/>
+                <textElement textAlignment="Left"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Total de registros: " + $V{REPORT_COUNT}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="46" width="782" height="16">
+                    <printWhenExpression><![CDATA[$V{REPORT_COUNT}.intValue() == 0]]></printWhenExpression>
+                </reportElement>
+                <textElement textAlignment="Center"><font size="10" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["No se encontraron registros con los filtros seleccionados."]]></textFieldExpression>
+            </textField>
+        </band>
+    </summary>
+
+</jasperReport>

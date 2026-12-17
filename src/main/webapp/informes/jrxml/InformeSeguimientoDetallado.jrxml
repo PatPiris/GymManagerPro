@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  InformeSeguimientoDetallado.jrxml
+  Informe DETALLADO de cumplimiento diario: por alumno, dia y tipo, ejercicios/comidas planificados vs cumplidos (solo dias dentro de la vigencia del plan y hasta hoy).
+  Parametros que envia InformeServlet: DESDE, HASTA (fechas), FILTRO (fragmento SQL seguro armado por el servlet con los
+  filtros elegidos), PERIODO, FILTROS_TXT (texto de filtros), GENERADO_POR (usuario logueado), LOGO, DIAS_VIGENCIA.
+  Si no hay registros se imprime igual el encabezado con un aviso (whenNoDataType).
+-->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="InformeSeguimientoDetallado" pageWidth="842" pageHeight="595" orientation="Landscape"
+              columnWidth="782" leftMargin="30" rightMargin="30"
+              topMargin="30" bottomMargin="30" whenNoDataType="AllSectionsNoDetail" uuid="7417b42c-5de2-44c0-aebd-278c0c2339c7">
+
+    <parameter name="DESDE" class="java.sql.Date"/>
+    <parameter name="HASTA" class="java.sql.Date"/>
+    <parameter name="FILTRO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+    <parameter name="PERIODO" class="java.lang.String"><defaultValueExpression><![CDATA["Todas las fechas"]]></defaultValueExpression></parameter>
+    <parameter name="FILTROS_TXT" class="java.lang.String"><defaultValueExpression><![CDATA["Sin filtros adicionales"]]></defaultValueExpression></parameter>
+    <parameter name="GENERADO_POR" class="java.lang.String"><defaultValueExpression><![CDATA["-"]]></defaultValueExpression></parameter>
+    <parameter name="LOGO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+    <parameter name="DIAS_VIGENCIA" class="java.lang.String"><defaultValueExpression><![CDATA["27"]]></defaultValueExpression></parameter>
+    <parameter name="FILTRO_TIPO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+
+    <queryString>
+        <![CDATA[
+            WITH dias AS (
+                SELECT g::date AS fecha
+                  FROM generate_series($P{DESDE}::date, LEAST($P{HASTA}::date, CURRENT_DATE), INTERVAL '1 day') g
+            ),
+    entrenamiento AS (
+        SELECT a.id_alumno, di.fecha, 'ENTRENAMIENTO'::text AS tipo,
+               (SELECT COUNT(*) FROM detalle_plan_entrenamiento d
+                 WHERE d.id_plan_entrenamiento = pl.id_plan AND d.dia_semana = EXTRACT(ISODOW FROM di.fecha)::int) AS planificados,
+               (SELECT COUNT(*) FROM seguimiento_diario s
+                  JOIN detalle_plan_entrenamiento d ON d.id_detalle = s.id_detalle AND d.id_plan_entrenamiento = pl.id_plan
+                 WHERE s.id_alumno = a.id_alumno AND s.tipo = 'ENTRENAMIENTO' AND s.fecha = di.fecha
+                   AND s.cumplido = true AND d.dia_semana = EXTRACT(ISODOW FROM di.fecha)::int) AS cumplidos
+          FROM alumnos a
+          CROSS JOIN dias di
+          JOIN LATERAL (SELECT p.id_plan_entrenamiento AS id_plan, p.fecha_asignacion::date AS desde
+                          FROM planes_entrenamiento p
+                         WHERE p.id_alumno = a.id_alumno AND p.activo = true
+                           AND p.fecha_asignacion::date <= di.fecha
+                         ORDER BY p.fecha_asignacion DESC, p.id_plan_entrenamiento DESC
+                         LIMIT 1) pl ON di.fecha <= pl.desde + $P!{DIAS_VIGENCIA}
+         WHERE 1 = 1 $P!{FILTRO}
+    ),
+    nutricion AS (
+        SELECT a.id_alumno, di.fecha, 'NUTRICION'::text AS tipo,
+               (SELECT COUNT(*) FROM detalle_plan_nutricional d
+                 WHERE d.id_plan_nutricional = pl.id_plan AND (d.dia_semana = EXTRACT(ISODOW FROM di.fecha)::int OR d.dia_semana IS NULL)) AS planificados,
+               (SELECT COUNT(*) FROM seguimiento_diario s
+                  JOIN detalle_plan_nutricional d ON d.id_detalle = s.id_detalle AND d.id_plan_nutricional = pl.id_plan
+                 WHERE s.id_alumno = a.id_alumno AND s.tipo = 'NUTRICION' AND s.fecha = di.fecha
+                   AND s.cumplido = true AND (d.dia_semana = EXTRACT(ISODOW FROM di.fecha)::int OR d.dia_semana IS NULL)) AS cumplidos
+          FROM alumnos a
+          CROSS JOIN dias di
+          JOIN LATERAL (SELECT p.id_plan_nutricional AS id_plan, p.fecha_asignacion::date AS desde
+                          FROM planes_nutricionales p
+                         WHERE p.id_alumno = a.id_alumno AND p.activo = true
+                           AND p.fecha_asignacion::date <= di.fecha
+                         ORDER BY p.fecha_asignacion DESC, p.id_plan_nutricional DESC
+                         LIMIT 1) pl ON di.fecha <= pl.desde + $P!{DIAS_VIGENCIA}
+         WHERE 1 = 1 $P!{FILTRO}
+    ),
+            todo AS (
+                SELECT * FROM entrenamiento UNION ALL SELECT * FROM nutricion
+            )
+            SELECT t.fecha, a.nombre || ' ' || a.apellido AS nombre_alumno, CASE t.tipo WHEN 'ENTRENAMIENTO' THEN 'Entrenamiento' ELSE 'Alimentación' END AS tipo,
+                   t.planificados::bigint AS planificados, t.cumplidos::bigint AS cumplidos
+              FROM todo t JOIN alumnos a ON a.id_alumno = t.id_alumno
+             WHERE t.planificados > 0 $P!{FILTRO_TIPO}
+             ORDER BY t.fecha, a.apellido, a.nombre, t.tipo
+        ]]>
+    </queryString>
+
+    <field name="fecha" class="java.sql.Date"/>
+    <field name="nombre_alumno" class="java.lang.String"/>
+    <field name="tipo" class="java.lang.String"/>
+    <field name="planificados" class="java.lang.Long"/>
+    <field name="cumplidos" class="java.lang.Long"/>
+
+    <variable name="totPlan" class="java.lang.Long" calculation="Sum"><variableExpression><![CDATA[$F{planificados}]]></variableExpression></variable>
+    <variable name="totCump" class="java.lang.Long" calculation="Sum"><variableExpression><![CDATA[$F{cumplidos}]]></variableExpression></variable>
+
+    <title>
+        <band height="94">
+            <image scaleImage="RetainShape" hAlign="Left" vAlign="Middle" onErrorType="Blank">
+                <reportElement x="0" y="0" width="56" height="56"/>
+                <imageExpression><![CDATA[$P{LOGO}]]></imageExpression>
+            </image>
+            <staticText>
+                <reportElement x="0" y="0" width="782" height="24"/>
+                <textElement textAlignment="Center"><font size="16" isBold="true"/></textElement>
+                <text><![CDATA[GymManagerPro]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="0" y="26" width="782" height="20"/>
+                <textElement textAlignment="Center"><font size="13" isBold="true"/></textElement>
+                <text><![CDATA[Informe Detallado de Cumplimiento Diario]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="0" y="50" width="782" height="16"/>
+                <textElement textAlignment="Center"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA["Período: " + $P{PERIODO}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true">
+                <reportElement x="0" y="68" width="782" height="14"/>
+                <textElement textAlignment="Center"><font size="8" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Filtros: " + $P{FILTROS_TXT}]]></textFieldExpression>
+            </textField>
+            <line><reportElement x="0" y="88" width="782" height="1"/></line>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="30">
+            <staticText>
+                <reportElement x="0" y="0" width="80" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Fecha]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="80" y="0" width="250" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[  Alumno]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="330" y="0" width="130" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Tipo]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="460" y="0" width="110" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Planificados]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="570" y="0" width="110" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Cumplidos]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="680" y="0" width="102" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Cumplimiento]]></text>
+            </staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="20">
+            <textField pattern="dd/MM/yyyy" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="0" y="0" width="80" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{fecha}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="80" y="0" width="250" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{nombre_alumno}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="330" y="0" width="130" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{tipo}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="460" y="0" width="110" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{planificados}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="570" y="0" width="110" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{cumplidos}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="680" y="0" width="102" height="20"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[($F{planificados} == null || $F{planificados}.longValue() == 0L) ? "-" : String.format("%.0f%%", 100.0 * $F{cumplidos}.longValue() / $F{planificados}.longValue())]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="20">
+            <textField>
+                <reportElement x="0" y="0" width="782" height="16"/>
+                <textElement textAlignment="Center"><font size="7" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Generado por: " + $P{GENERADO_POR} + "  |  " + new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date()) + "  |  GymManagerPro  |  Pág. " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="64">
+            <line><reportElement x="0" y="0" width="782" height="1"/></line>
+            <textField isBlankWhenNull="true">
+                <reportElement x="0" y="6" width="330" height="20"/>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["  TOTAL"]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="460" y="6" width="110" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{totPlan}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="570" y="6" width="110" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{totCump}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="680" y="6" width="102" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[($V{totPlan} == null || $V{totPlan}.longValue() == 0L) ? "-" : String.format("%.0f%%", 100.0 * $V{totCump}.longValue() / $V{totPlan}.longValue())]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="30" width="782" height="16"/>
+                <textElement textAlignment="Left"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Total de registros: " + $V{REPORT_COUNT}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="46" width="782" height="16">
+                    <printWhenExpression><![CDATA[$V{REPORT_COUNT}.intValue() == 0]]></printWhenExpression>
+                </reportElement>
+                <textElement textAlignment="Center"><font size="10" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["No se encontraron registros con los filtros seleccionados."]]></textFieldExpression>
+            </textField>
+        </band>
+    </summary>
+
+</jasperReport>

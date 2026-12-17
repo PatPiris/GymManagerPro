@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  InformePagosResumido.jrxml
+  Informe RESUMIDO de Pagos: cantidad, total y promedio por estado (el estado vencido incluye pendientes cuya fecha ya paso).
+  Parametros que envia InformeServlet: DESDE, HASTA (fechas), FILTRO (fragmento SQL seguro armado por el servlet con los
+  filtros elegidos), PERIODO, FILTROS_TXT (texto de filtros), GENERADO_POR (usuario logueado), LOGO, DIAS_VIGENCIA.
+  Si no hay registros se imprime igual el encabezado con un aviso (whenNoDataType).
+-->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="InformePagosResumido" pageWidth="595" pageHeight="842"
+              columnWidth="535" leftMargin="30" rightMargin="30"
+              topMargin="30" bottomMargin="30" whenNoDataType="AllSectionsNoDetail" uuid="2ede2dcd-cd3a-456b-b206-a90cd192ebf3">
+
+    <parameter name="DESDE" class="java.sql.Date"/>
+    <parameter name="HASTA" class="java.sql.Date"/>
+    <parameter name="FILTRO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+    <parameter name="PERIODO" class="java.lang.String"><defaultValueExpression><![CDATA["Todas las fechas"]]></defaultValueExpression></parameter>
+    <parameter name="FILTROS_TXT" class="java.lang.String"><defaultValueExpression><![CDATA["Sin filtros adicionales"]]></defaultValueExpression></parameter>
+    <parameter name="GENERADO_POR" class="java.lang.String"><defaultValueExpression><![CDATA["-"]]></defaultValueExpression></parameter>
+    <parameter name="LOGO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+    <parameter name="DIAS_VIGENCIA" class="java.lang.String"><defaultValueExpression><![CDATA["27"]]></defaultValueExpression></parameter>
+
+    <queryString>
+        <![CDATA[
+            SELECT CASE WHEN p.estado = 'PENDIENTE' AND p.fecha_vencimiento < CURRENT_DATE THEN 'VENCIDO' ELSE p.estado END AS estado,
+                   COUNT(*)::bigint AS cantidad,
+                   COALESCE(SUM(p.monto), 0)::numeric AS total_monto,
+                   COALESCE(ROUND(AVG(p.monto), 0), 0)::numeric AS promedio
+              FROM pagos p
+             WHERE COALESCE(p.fecha_pago, p.fecha_vencimiento) BETWEEN $P{DESDE} AND $P{HASTA}
+               $P!{FILTRO}
+             GROUP BY 1
+             ORDER BY 1
+        ]]>
+    </queryString>
+
+    <field name="estado" class="java.lang.String"/>
+    <field name="cantidad" class="java.lang.Long"/>
+    <field name="total_monto" class="java.math.BigDecimal"/>
+    <field name="promedio" class="java.math.BigDecimal"/>
+
+    <variable name="totCant" class="java.lang.Long" calculation="Sum"><variableExpression><![CDATA[$F{cantidad}]]></variableExpression></variable>
+    <variable name="totMonto" class="java.math.BigDecimal" calculation="Sum"><variableExpression><![CDATA[$F{total_monto}]]></variableExpression></variable>
+
+    <title>
+        <band height="94">
+            <image scaleImage="RetainShape" hAlign="Left" vAlign="Middle" onErrorType="Blank">
+                <reportElement x="0" y="0" width="56" height="56"/>
+                <imageExpression><![CDATA[$P{LOGO}]]></imageExpression>
+            </image>
+            <staticText>
+                <reportElement x="0" y="0" width="535" height="24"/>
+                <textElement textAlignment="Center"><font size="16" isBold="true"/></textElement>
+                <text><![CDATA[GymManagerPro]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="0" y="26" width="535" height="20"/>
+                <textElement textAlignment="Center"><font size="13" isBold="true"/></textElement>
+                <text><![CDATA[Informe Resumido de Pagos]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="0" y="50" width="535" height="16"/>
+                <textElement textAlignment="Center"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA["Período: " + $P{PERIODO}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true">
+                <reportElement x="0" y="68" width="535" height="14"/>
+                <textElement textAlignment="Center"><font size="8" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Filtros: " + $P{FILTROS_TXT}]]></textFieldExpression>
+            </textField>
+            <line><reportElement x="0" y="88" width="535" height="1"/></line>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="30">
+            <staticText>
+                <reportElement x="0" y="0" width="150" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[  Estado]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="150" y="0" width="110" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Cantidad de pagos]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="260" y="0" width="140" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Monto total (Gs.)]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="400" y="0" width="135" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Monto promedio (Gs.)]]></text>
+            </staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="22">
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="0" y="0" width="150" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA["  " + $F{estado}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="150" y="0" width="110" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{cantidad}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="260" y="0" width="140" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{total_monto}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="400" y="0" width="135" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{promedio}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="20">
+            <textField>
+                <reportElement x="0" y="0" width="535" height="16"/>
+                <textElement textAlignment="Center"><font size="7" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Generado por: " + $P{GENERADO_POR} + "  |  " + new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date()) + "  |  GymManagerPro  |  Pág. " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="64">
+            <line><reportElement x="0" y="0" width="535" height="1"/></line>
+            <textField isBlankWhenNull="true">
+                <reportElement x="0" y="6" width="150" height="20"/>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["  TOTAL GENERAL"]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="150" y="6" width="110" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{totCant}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0" isBlankWhenNull="true">
+                <reportElement x="260" y="6" width="140" height="20"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{totMonto}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="30" width="535" height="16"/>
+                <textElement textAlignment="Left"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Total de registros: " + $V{REPORT_COUNT}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="46" width="535" height="16">
+                    <printWhenExpression><![CDATA[$V{REPORT_COUNT}.intValue() == 0]]></printWhenExpression>
+                </reportElement>
+                <textElement textAlignment="Center"><font size="10" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["No se encontraron registros con los filtros seleccionados."]]></textFieldExpression>
+            </textField>
+        </band>
+    </summary>
+
+</jasperReport>

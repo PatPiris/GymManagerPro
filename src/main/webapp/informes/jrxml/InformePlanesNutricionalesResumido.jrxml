@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  InformePlanesNutricionalesResumido.jrxml
+  Informe RESUMIDO de Planes Nutricionales: por objetivo, cantidad, activos, vigentes, vencidos y promedio de calorias y proteinas.
+  Parametros que envia InformeServlet: DESDE, HASTA (fechas), FILTRO (fragmento SQL seguro armado por el servlet con los
+  filtros elegidos), PERIODO, FILTROS_TXT (texto de filtros), GENERADO_POR (usuario logueado), LOGO, DIAS_VIGENCIA.
+  Si no hay registros se imprime igual el encabezado con un aviso (whenNoDataType).
+-->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports"
+              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+              xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd"
+              name="InformePlanesNutricionalesResumido" pageWidth="595" pageHeight="842"
+              columnWidth="535" leftMargin="30" rightMargin="30"
+              topMargin="30" bottomMargin="30" whenNoDataType="AllSectionsNoDetail" uuid="84a1f2e2-cb52-4cef-9c43-853543a57ed1">
+
+    <parameter name="DESDE" class="java.sql.Date"/>
+    <parameter name="HASTA" class="java.sql.Date"/>
+    <parameter name="FILTRO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+    <parameter name="PERIODO" class="java.lang.String"><defaultValueExpression><![CDATA["Todas las fechas"]]></defaultValueExpression></parameter>
+    <parameter name="FILTROS_TXT" class="java.lang.String"><defaultValueExpression><![CDATA["Sin filtros adicionales"]]></defaultValueExpression></parameter>
+    <parameter name="GENERADO_POR" class="java.lang.String"><defaultValueExpression><![CDATA["-"]]></defaultValueExpression></parameter>
+    <parameter name="LOGO" class="java.lang.String"><defaultValueExpression><![CDATA[""]]></defaultValueExpression></parameter>
+    <parameter name="DIAS_VIGENCIA" class="java.lang.String"><defaultValueExpression><![CDATA["27"]]></defaultValueExpression></parameter>
+
+    <queryString>
+        <![CDATA[
+            SELECT COALESCE(INITCAP(REPLACE(pn.objetivo::text, '_', ' ')), '(sin objetivo)') AS objetivo,
+                   COUNT(*)::bigint AS total,
+                   COUNT(*) FILTER (WHERE pn.activo = true)::bigint AS activos,
+                   COUNT(*) FILTER (WHERE pn.activo = true AND CURRENT_DATE BETWEEN pn.fecha_asignacion::date AND pn.fecha_asignacion::date + $P!{DIAS_VIGENCIA})::bigint AS vigentes,
+                   COUNT(*) FILTER (WHERE CURRENT_DATE > pn.fecha_asignacion::date + $P!{DIAS_VIGENCIA})::bigint AS vencidos,
+                   COALESCE(ROUND(AVG(pn.calorias_diarias), 0), 0)::numeric AS calorias_prom,
+                   COALESCE(ROUND(AVG(pn.proteinas_diarias), 0), 0)::numeric AS proteinas_prom
+              FROM planes_nutricionales pn
+             WHERE pn.fecha_asignacion::date BETWEEN $P{DESDE} AND $P{HASTA}
+               $P!{FILTRO}
+             GROUP BY 1
+             ORDER BY 1
+        ]]>
+    </queryString>
+
+    <field name="objetivo" class="java.lang.String"/>
+    <field name="total" class="java.lang.Long"/>
+    <field name="activos" class="java.lang.Long"/>
+    <field name="vigentes" class="java.lang.Long"/>
+    <field name="vencidos" class="java.lang.Long"/>
+    <field name="calorias_prom" class="java.math.BigDecimal"/>
+    <field name="proteinas_prom" class="java.math.BigDecimal"/>
+
+    <variable name="tT" class="java.lang.Long" calculation="Sum"><variableExpression><![CDATA[$F{total}]]></variableExpression></variable>
+    <variable name="tA" class="java.lang.Long" calculation="Sum"><variableExpression><![CDATA[$F{activos}]]></variableExpression></variable>
+    <variable name="tV" class="java.lang.Long" calculation="Sum"><variableExpression><![CDATA[$F{vigentes}]]></variableExpression></variable>
+    <variable name="tX" class="java.lang.Long" calculation="Sum"><variableExpression><![CDATA[$F{vencidos}]]></variableExpression></variable>
+
+    <title>
+        <band height="94">
+            <image scaleImage="RetainShape" hAlign="Left" vAlign="Middle" onErrorType="Blank">
+                <reportElement x="0" y="0" width="56" height="56"/>
+                <imageExpression><![CDATA[$P{LOGO}]]></imageExpression>
+            </image>
+            <staticText>
+                <reportElement x="0" y="0" width="535" height="24"/>
+                <textElement textAlignment="Center"><font size="16" isBold="true"/></textElement>
+                <text><![CDATA[GymManagerPro]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="0" y="26" width="535" height="20"/>
+                <textElement textAlignment="Center"><font size="13" isBold="true"/></textElement>
+                <text><![CDATA[Informe Resumido de Planes Nutricionales]]></text>
+            </staticText>
+            <textField>
+                <reportElement x="0" y="50" width="535" height="16"/>
+                <textElement textAlignment="Center"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA["Período: " + $P{PERIODO}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true">
+                <reportElement x="0" y="68" width="535" height="14"/>
+                <textElement textAlignment="Center"><font size="8" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Filtros: " + $P{FILTROS_TXT}]]></textFieldExpression>
+            </textField>
+            <line><reportElement x="0" y="88" width="535" height="1"/></line>
+        </band>
+    </title>
+
+    <columnHeader>
+        <band height="30">
+            <staticText>
+                <reportElement x="0" y="0" width="150" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[  Objetivo]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="150" y="0" width="55" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Total]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="205" y="0" width="55" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Activos]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="260" y="0" width="55" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Vigentes]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="315" y="0" width="55" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Vencidos]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="370" y="0" width="75" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Kcal promedio por día]]></text>
+            </staticText>
+            <staticText>
+                <reportElement x="445" y="0" width="90" height="30" backcolor="#E8E8E8" mode="Opaque"/>
+                <box><bottomPen lineWidth="0.5"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement>
+                <text><![CDATA[Proteínas promedio (g)]]></text>
+            </staticText>
+        </band>
+    </columnHeader>
+
+    <detail>
+        <band height="22">
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="0" y="0" width="150" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA["  " + $F{objetivo}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="150" y="0" width="55" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{total}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="205" y="0" width="55" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{activos}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="260" y="0" width="55" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{vigentes}]]></textFieldExpression>
+            </textField>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="315" y="0" width="55" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{vencidos}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="370" y="0" width="75" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{calorias_prom}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0" isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement stretchType="RelativeToTallestObject" x="445" y="0" width="90" height="22"/>
+                <box topPadding="2" bottomPadding="2" leftPadding="3" rightPadding="3"><bottomPen lineWidth="0.25" lineColor="#DDDDDD"/></box>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA[$F{proteinas_prom}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+
+    <pageFooter>
+        <band height="20">
+            <textField>
+                <reportElement x="0" y="0" width="535" height="16"/>
+                <textElement textAlignment="Center"><font size="7" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["Generado por: " + $P{GENERADO_POR} + "  |  " + new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date()) + "  |  GymManagerPro  |  Pág. " + $V{PAGE_NUMBER}]]></textFieldExpression>
+            </textField>
+        </band>
+    </pageFooter>
+
+    <summary>
+        <band height="64">
+            <line><reportElement x="0" y="0" width="535" height="1"/></line>
+            <textField isBlankWhenNull="true">
+                <reportElement x="0" y="6" width="150" height="20"/>
+                <textElement textAlignment="Left" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["  TOTAL GENERAL"]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="150" y="6" width="55" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{tT}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="205" y="6" width="55" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{tA}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="260" y="6" width="55" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{tV}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement x="315" y="6" width="55" height="20"/>
+                <textElement textAlignment="Center" verticalAlignment="Middle"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA[$V{tX}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="30" width="535" height="16"/>
+                <textElement textAlignment="Left"><font size="10" isBold="true"/></textElement>
+                <textFieldExpression><![CDATA["Total de registros: " + $V{REPORT_COUNT}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement x="0" y="46" width="535" height="16">
+                    <printWhenExpression><![CDATA[$V{REPORT_COUNT}.intValue() == 0]]></printWhenExpression>
+                </reportElement>
+                <textElement textAlignment="Center"><font size="10" isItalic="true"/></textElement>
+                <textFieldExpression><![CDATA["No se encontraron registros con los filtros seleccionados."]]></textFieldExpression>
+            </textField>
+        </band>
+    </summary>
+
+</jasperReport>

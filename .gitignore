@@ -1,0 +1,16 @@
+# Credenciales — nunca al repositorio
+**/db.properties
+**/gemini.properties
+
+# Compilacion
+target/
+build/
+dist/
+nbproject/private/
+*.war
+*.class
+
+# Entorno
+.idea/
+*.iml
+.DS_Store
